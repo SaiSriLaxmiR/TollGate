@@ -1,0 +1,33 @@
+# Copy to config/gateway.yaml (git-ignored) and edit.
+protocol_version: "2026-07-28"
+separator: "__"          # agents see tools as <upstream>__<tool>, e.g. payments__refund_order
+upstreams:
+  - name: orders
+    urls: ["http://127.0.0.1:9001/mcp"]   # list more URLs to add replicas, tried in order
+    timeout_s: 5
+  - name: payments
+    urls: ["http://127.0.0.1:9002/mcp"]
+    timeout_s: 5
+    breaker: { failure_threshold: 5, reset_timeout_s: 10 }
+
+# Rate-limit buckets and idempotency keys live here (docker compose up -d redis).
+redis_url: "redis://127.0.0.1:6379/0"
+# Tool pins and the audit log live here (docker compose up -d postgres; it listens on 5433).
+postgres_dsn: "postgresql://tollgate:tollgate@127.0.0.1:5433/tollgate"
+
+# Tracing: uncomment to send OpenTelemetry traces (docker compose up -d jaeger).
+# otel:
+#   endpoint: "http://127.0.0.1:4318"
+
+# Tokens must be HS256 JWTs signed with the TOLLGATE_JWT_SECRET env var.
+auth:
+  issuer: tollgate-dev
+  audience: tollgate
+
+# Agent id = the token's "sub" claim. Agents not listed here can use no tools.
+agents:
+  support-bot:
+    allow: ["orders__*", "payments__refund_order"]
+    rate_limit: { per_minute: 20, burst: 5 }
+  readonly-bot:
+    allow: ["orders__*"]
